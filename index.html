@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NEXUS · AI Agency Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Chakra+Petch:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --void: #04060a;
+    --bg: #070a11;
+    --panel: #0b0f18;
+    --panel2: #0f141f;
+    --line: #1a2130;
+    --line2: #242d40;
+    --ink: #e8edf5;
+    --dim: #5c6a82;
+    --dimmer: #3a4560;
+    --cyan: #22d3ee;
+    --blue: #3b82f6;
+    --indigo: #6366f1;
+    --violet: #8b5cf6;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f43f5e;
+    --grid: rgba(90, 120, 180, 0.045);
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--void);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 14px;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .display { font-family: 'Chakra Petch', sans-serif; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes gridPan { from { background-position: 0 0; } to { background-position: 40px 40px; } }
+  @keyframes scan { 0% { transform: translateY(-100%); } 100% { transform: translateY(100vh); } }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.85); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(200%); } }
+  @keyframes glowPulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.9; } }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @keyframes ringRotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes barPulse { 0%,100% { height: 20%; } 50% { height: 90%; } }
+
+  /* ── GLOBAL BACKDROP ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridPan 8s linear infinite;
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(59,130,246,0.06), transparent 70%),
+                radial-gradient(ellipse 60% 50% at 100% 100%, rgba(139,92,246,0.05), transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .scanline {
+    position: fixed; left: 0; right: 0; height: 140px;
+    background: linear-gradient(180deg, transparent, rgba(34,211,238,0.025), transparent);
+    animation: scan 9s linear infinite; pointer-events: none; z-index: 1;
+  }
+
+  .layout { position: relative; z-index: 2; display: flex; height: 100vh; }
+
+  /* ── RAIL (sidebar) ── */
+  .rail {
+    width: 74px;
+    background: linear-gradient(180deg, var(--panel), var(--bg));
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 18px 0; gap: 4px;
+    transition: width 0.28s cubic-bezier(0.4,0,0.2,1);
+    overflow: hidden; position: relative; z-index: 20;
+  }
+  .rail:hover { width: 248px; }
+  .rail::after {
+    content: ''; position: absolute; top: 0; right: 0; width: 1px; height: 100%;
+    background: linear-gradient(180deg, transparent, var(--cyan), transparent);
+    opacity: 0.3;
+  }
+
+  .brand { display: flex; align-items: center; gap: 13px; padding: 0 18px; width: 100%; height: 44px; margin-bottom: 6px; }
+  .brand-mark {
+    width: 38px; height: 38px; flex-shrink: 0; position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-mark svg { width: 38px; height: 38px; }
+  .brand-mark .ring { animation: ringRotate 12s linear infinite; transform-origin: center; }
+  .brand-txt { opacity: 0; transition: opacity 0.2s 0.05s; white-space: nowrap; }
+  .rail:hover .brand-txt { opacity: 1; }
+  .brand-name { font-family: 'Chakra Petch'; font-weight: 700; font-size: 17px; letter-spacing: 3px; }
+  .brand-sub { font-size: 9px; color: var(--dim); letter-spacing: 2px; font-family: 'JetBrains Mono'; margin-top: 1px; }
+
+  .rail-sep { width: 38px; height: 1px; background: var(--line); margin: 10px 0; transition: width 0.28s; flex-shrink: 0; }
+  .rail:hover .rail-sep { width: 212px; }
+
+  .rail-cat {
+    width: 100%; padding: 0 20px; margin: 8px 0 4px; height: 14px;
+    opacity: 0; transition: opacity 0.2s; white-space: nowrap;
+    font-family: 'JetBrains Mono'; font-size: 9px; letter-spacing: 2px; color: var(--dimmer); text-transform: uppercase;
+  }
+  .rail:hover .rail-cat { opacity: 1; }
+
+  .node {
+    width: calc(100% - 16px); display: flex; align-items: center; gap: 14px;
+    padding: 11px 15px; margin: 0 8px; border-radius: 11px; cursor: pointer;
+    border: 1px solid transparent; transition: all 0.16s; position: relative;
+    white-space: nowrap; text-decoration: none; color: var(--dim);
+  }
+  .node:hover { background: var(--panel2); color: var(--ink); }
+  .node.active { background: linear-gradient(90deg, rgba(34,211,238,0.08), transparent); color: var(--cyan); border-color: rgba(34,211,238,0.25); }
+  .node.active::before {
+    content: ''; position: absolute; left: 0; top: 20%; bottom: 20%; width: 2px;
+    background: var(--cyan); border-radius: 2px; box-shadow: 0 0 8px var(--cyan);
+  }
+  .node-ico { font-size: 19px; width: 24px; text-align: center; flex-shrink: 0; }
+  .node-lbl { font-size: 13px; font-weight: 500; opacity: 0; transition: opacity 0.2s; }
+  .rail:hover .node-lbl { opacity: 1; }
+  .node-stat { margin-left: auto; font-family: 'JetBrains Mono'; font-size: 10px; opacity: 0; transition: opacity 0.2s; display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .rail:hover .node-stat { opacity: 1; }
+  .node.locked { opacity: 0.35; cursor: default; }
+  .node.locked:hover { background: transparent; color: var(--dim); }
+
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+  .dot.off { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .dot.soon { background: var(--dimmer); }
+
+  .rail-foot { margin-top: auto; width: 100%; padding: 0 8px; }
+
+  /* ── STAGE ── */
+  .stage { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    height: 58px; background: linear-gradient(180deg, var(--panel), rgba(11,15,24,0.6));
+    border-bottom: 1px solid var(--line); backdrop-filter: blur(12px);
+    display: flex; align-items: center; padding: 0 24px; gap: 20px; flex-shrink: 0; position: relative;
+  }
+  .topbar::after {
+    content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(34,211,238,0.4), transparent);
+  }
+  .tb-title { display: flex; flex-direction: column; }
+  .tb-title h1 { font-family: 'Chakra Petch'; font-size: 16px; font-weight: 600; letter-spacing: 1px; display: flex; align-items: center; gap: 10px; }
+  .tb-title .sub { font-size: 11px; color: var(--dim); font-family: 'JetBrains Mono'; letter-spacing: 0.5px; margin-top: 1px; }
+
+  .tb-telemetry { display: flex; gap: 26px; margin-left: 20px; }
+  .telem { display: flex; flex-direction: column; align-items: flex-start; }
+  .telem-val { font-family: 'JetBrains Mono'; font-size: 15px; font-weight: 700; line-height: 1; }
+  .telem-lbl { font-size: 9px; color: var(--dim); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 3px; }
+
+  .tb-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  .clock { font-family: 'JetBrains Mono'; font-size: 13px; font-weight: 600; letter-spacing: 1px; color: var(--cyan); }
+  .clock-date { font-size: 10px; color: var(--dim); letter-spacing: 1px; text-align: right; }
+  .btn {
+    padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--line2); background: var(--panel2); color: var(--ink);
+    transition: all 0.15s; font-family: 'Chakra Petch'; letter-spacing: 0.5px;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .btn:hover { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 14px rgba(34,211,238,0.15); }
+
+  /* ── CONTENT ── */
+  .content { flex: 1; overflow: hidden; position: relative; }
+
+  /* ── MISSION CONTROL HOME ── */
+  .home { padding: 30px 34px; overflow-y: auto; height: 100%; animation: fadeUp 0.4s ease; }
+  .home::-webkit-scrollbar { width: 8px; }
+  .home::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; }
+  .home::-webkit-scrollbar-track { background: transparent; }
+
+  .hero {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .hero-l .kicker { font-family: 'JetBrains Mono'; font-size: 11px; color: var(--cyan); letter-spacing: 3px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .hero-l h2 { font-family: 'Chakra Petch'; font-size: 34px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.05; }
+  .hero-l h2 .grad { background: linear-gradient(135deg, var(--cyan), var(--violet)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero-l p { color: var(--dim); font-size: 14px; margin-top: 8px; max-width: 520px; line-height: 1.5; }
+
+  /* Global telemetry ring */
+  .hero-r { display: flex; gap: 28px; align-items: center; }
+  .metric-ring { position: relative; width: 96px; height: 96px; }
+  .metric-ring svg { transform: rotate(-90deg); }
+  .metric-ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .metric-ring .center .v { font-family: 'JetBrains Mono'; font-size: 22px; font-weight: 700; line-height: 1; }
+  .metric-ring .center .l { font-size: 8px; color: var(--dim); letter-spacing: 1.5px; margin-top: 3px; text-transform: uppercase; }
+
+  /* Ticker */
+  .ticker-wrap { margin: 26px 0; overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 0; position: relative; }
+  .ticker-wrap::before, .ticker-wrap::after { content: ''; position: absolute; top: 0; bottom: 0; width: 80px; z-index: 2; }
+  .ticker-wrap::before { left: 0; background: linear-gradient(90deg, var(--void), transparent); }
+  .ticker-wrap::after { right: 0; background: linear-gradient(270deg, var(--void), transparent); }
+  .ticker { display: flex; gap: 40px; white-space: nowrap; animation: ticker 40s linear infinite; width: max-content; }
+  .tick { font-family: 'JetBrains Mono'; font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 9px; }
+  .tick b { color: var(--ink); font-weight: 600; }
+  .tick .tup { color: var(--green); }
+
+  .section-hd { display: flex; align-items: center; gap: 12px; margin: 30px 0 16px; }
+  .section-hd .bar { width: 3px; height: 16px; background: var(--cyan); border-radius: 2px; box-shadow: 0 0 8px var(--cyan); }
+  .section-hd h3 { font-family: 'Chakra Petch'; font-size: 14px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+  .section-hd .count { font-family: 'JetBrains Mono'; font-size: 11px; color: var(--dim); margin-left: auto; }
+
+  /* Agency deck */
+  .deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+
+  .card {
+    background: linear-gradient(160deg, var(--panel), var(--bg));
+    border: 1px solid var(--line); border-radius: 16px; padding: 0;
+    cursor: pointer; transition: all 0.25s cubic-bezier(0.4,0,0.2,1);
+    position: relative; overflow: hidden; text-decoration: none; color: inherit;
+    animation: fadeUp 0.5s ease backwards;
+  }
+  .card.live:hover { transform: translateY(-4px); border-color: var(--cc); box-shadow: 0 16px 50px -12px var(--ccg), 0 0 0 1px var(--cc); }
+  .card-sweep { position: absolute; top: 0; left: 0; width: 40%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.03), transparent); opacity: 0; }
+  .card.live:hover .card-sweep { opacity: 1; animation: sweep 1.1s ease; }
+
+  .card-glow { position: absolute; top: -40%; right: -20%; width: 200px; height: 200px; border-radius: 50%; background: var(--cc); opacity: 0.08; filter: blur(50px); transition: opacity 0.3s; }
+  .card.live:hover .card-glow { opacity: 0.18; }
+
+  .card-inner { padding: 22px; position: relative; z-index: 1; }
+  .card-hd { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 20px; }
+  .card-ico {
+    width: 52px; height: 52px; border-radius: 13px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 26px;
+    background: var(--ccg); border: 1px solid var(--cc); position: relative;
+  }
+  .card-ico::after { content: ''; position: absolute; inset: 0; border-radius: 13px; box-shadow: inset 0 0 20px var(--ccg); }
+  .card-meta { flex: 1; min-width: 0; }
+  .card-name { font-family: 'Chakra Petch'; font-weight: 600; font-size: 17px; letter-spacing: 0.5px; }
+  .card-desc { color: var(--dim); font-size: 12px; margin-top: 3px; line-height: 1.4; }
+  .card-tag {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 20px;
+    font-family: 'JetBrains Mono'; font-size: 10px; font-weight: 600; letter-spacing: 0.5px;
+  }
+  .card-tag.live { background: rgba(52,211,153,0.12); color: var(--green); border: 1px solid rgba(52,211,153,0.3); }
+  .card-tag.off { background: rgba(244,63,94,0.1); color: var(--red); border: 1px solid rgba(244,63,94,0.25); }
+  .card-tag.soon { background: var(--panel2); color: var(--dim); border: 1px solid var(--line2); }
+
+  .card-readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 18px; }
+  .ro { background: var(--panel); padding: 12px 14px; }
+  .ro-v { font-family: 'JetBrains Mono'; font-size: 20px; font-weight: 700; line-height: 1; }
+  .ro-l { font-size: 9px; color: var(--dim); letter-spacing: 1px; text-transform: uppercase; margin-top: 5px; }
+
+  /* Mini activity sparkline */
+  .card-spark { display: flex; align-items: flex-end; gap: 2px; height: 28px; margin-bottom: 18px; }
+  .card-spark .sbar { flex: 1; background: var(--cc); border-radius: 1px; opacity: 0.5; min-height: 3px; transition: opacity 0.3s; }
+  .card.live:hover .card-spark .sbar { opacity: 0.8; }
+
+  .card-cta {
+    padding: 11px; border-radius: 9px; text-align: center; font-family: 'Chakra Petch';
+    font-size: 13px; font-weight: 600; letter-spacing: 1px; border: 1px solid var(--cc);
+    color: var(--cc); background: var(--ccg); transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .card.live:hover .card-cta { background: var(--cc); color: #04060a; }
+  .card.locked .card-cta { border-color: var(--line2); color: var(--dim); background: var(--panel2); }
+  .card.locked { cursor: default; opacity: 0.55; }
+
+  /* ── FRAME VIEW ── */
+  .frame { width: 100%; height: 100%; border: none; display: none; background: var(--void); }
+  .frame.active { display: block; }
+  .frame-loading {
+    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+    background: var(--void); z-index: 5;
+  }
+  .frame-loading.show { display: flex; }
+  .loader-ring { width: 54px; height: 54px; border: 2px solid var(--line2); border-top-color: var(--cyan); border-radius: 50%; animation: ringRotate 0.9s linear infinite; }
+  .loader-txt { font-family: 'JetBrains Mono'; font-size: 12px; color: var(--dim); letter-spacing: 2px; }
+
+  /* ── FOOTER STATUS ── */
+  .footbar {
+    height: 30px; background: var(--panel); border-top: 1px solid var(--line);
+    display: flex; align-items: center; padding: 0 20px; gap: 22px; flex-shrink: 0;
+    font-family: 'JetBrains Mono'; font-size: 10.5px; letter-spacing: 0.5px;
+  }
+  .foot-item { display: flex; align-items: center; gap: 7px; color: var(--dim); }
+  .foot-item b { color: var(--ink); font-weight: 600; }
+  .foot-sep { width: 1px; height: 12px; background: var(--line2); }
+  .foot-r { margin-left: auto; display: flex; gap: 20px; align-items: center; }
+  .sys-ok { color: var(--green); }
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+
+<div class="layout">
+
+  <!-- ── RAIL ── -->
+  <aside class="rail" id="rail">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 40 40" fill="none">
+          <circle class="ring" cx="20" cy="20" r="17" stroke="url(#g1)" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.6"/>
+          <circle cx="20" cy="20" r="11" stroke="#22d3ee" stroke-width="1.5" opacity="0.4"/>
+          <circle cx="20" cy="20" r="4.5" fill="url(#g1)"/>
+          <defs><linearGradient id="g1" x1="0" y1="0" x2="40" y2="40"><stop stop-color="#22d3ee"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
+        </svg>
+      </div>
+      <div class="brand-txt">
+        <div class="brand-name">NEXUS</div>
+        <div class="brand-sub">AGENCY CONTROL</div>
+      </div>
+    </div>
+
+    <div class="rail-sep"></div>
+    <div class="rail-cat">Navigation</div>
+
+    <a class="node active" onclick="goHome(this)">
+      <span class="node-ico">◎</span>
+      <span class="node-lbl">Mission Control</span>
+    </a>
+
+    <div class="rail-sep"></div>
+    <div class="rail-cat">Active Agencies</div>
+
+    <a class="node" id="nav-marketing" onclick="openAgency(this,'http://localhost:5175','marketing')">
+      <span class="node-ico">📡</span>
+      <span class="node-lbl">Marketing</span>
+      <span class="node-stat"><span class="dot live"></span><span id="ns-mkt">16</span></span>
+    </a>
+    <a class="node" id="nav-dev" onclick="openAgency(this,'http://localhost:5174','dev')">
+      <span class="node-ico">⬡</span>
+      <span class="node-lbl">Engineering</span>
+      <span class="node-stat"><span class="dot live"></span><span id="ns-dev">6</span></span>
+    </a>
+
+    <div class="rail-sep"></div>
+    <div class="rail-cat">Provisioning</div>
+
+    <a class="node locked"><span class="node-ico">⚖</span><span class="node-lbl">Legal</span><span class="node-stat"><span class="dot soon"></span></span></a>
+    <a class="node locked"><span class="node-ico">◈</span><span class="node-lbl">Finance</span><span class="node-stat"><span class="dot soon"></span></span></a>
+    <a class="node locked"><span class="node-ico">◐</span><span class="node-lbl">Design</span><span class="node-stat"><span class="dot soon"></span></span></a>
+    <a class="node locked"><span class="node-ico">⬢</span><span class="node-lbl">Sales</span><span class="node-stat"><span class="dot soon"></span></span></a>
+  </aside>
+
+  <!-- ── STAGE ── -->
+  <div class="stage">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="tb-title">
+        <h1 id="tb-h1"><span class="dot live"></span> MISSION CONTROL</h1>
+        <div class="sub" id="tb-sub">ALL SYSTEMS NOMINAL · AUTONOMOUS MODE ENGAGED</div>
+      </div>
+      <div class="tb-telemetry" id="tb-telem">
+        <div class="telem"><span class="telem-val" style="color:var(--cyan)" id="t-agents">22</span><span class="telem-lbl">Agents</span></div>
+        <div class="telem"><span class="telem-val" style="color:var(--green)" id="t-active">0</span><span class="telem-lbl">Active</span></div>
+        <div class="telem"><span class="telem-val" style="color:var(--violet)" id="t-done">0</span><span class="telem-lbl">Delivered</span></div>
+      </div>
+      <div class="tb-right">
+        <div style="text-align:right">
+          <div class="clock" id="clock">--:--:--</div>
+          <div class="clock-date" id="cdate">—</div>
+        </div>
+        <button class="btn" onclick="goHome(null)">◎ CONTROL</button>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- HOME -->
+      <div class="home" id="home">
+
+        <div class="hero">
+          <div class="hero-l">
+            <div class="kicker"><span class="dot live"></span> OPERATOR: DAVID HAASS · CLEARANCE ∞</div>
+            <h2>Command your <span class="grad">autonomous workforce</span></h2>
+            <p>Twenty-two AI specialists across two live agencies, executing campaigns and builds in real time. Select a division to enter its command center.</p>
+          </div>
+          <div class="hero-r">
+            <div class="metric-ring">
+              <svg width="96" height="96">
+                <circle cx="48" cy="48" r="42" stroke="#1a2130" stroke-width="5" fill="none"/>
+                <circle id="ring-util" cx="48" cy="48" r="42" stroke="url(#rg)" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" style="transition:stroke-dashoffset 1s ease"/>
+                <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#22d3ee"/><stop offset="1" stop-color="#34d399"/></linearGradient></defs>
+              </svg>
+              <div class="center"><span class="v" id="ring-pct">0%</span><span class="l">Utilization</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TICKER -->
+        <div class="ticker-wrap">
+          <div class="ticker" id="ticker">
+            <span class="tick"><span class="dot live"></span> MARKETING <b id="tk-mkt">online</b></span>
+            <span class="tick">ENGINEERING <b id="tk-dev">online</b></span>
+            <span class="tick">DELIVERED <b class="tup" id="tk-done">0</b> assets this cycle</span>
+            <span class="tick">AUTONOMOUS SCHEDULER <b class="tup">▲ ACTIVE</b></span>
+            <span class="tick">CONTENT CALENDAR <b>armed</b></span>
+            <span class="tick">API <b class="tup">claude-sonnet-4-6</b></span>
+            <!-- duplicate for seamless loop -->
+            <span class="tick"><span class="dot live"></span> MARKETING <b>online</b></span>
+            <span class="tick">ENGINEERING <b>online</b></span>
+            <span class="tick">DELIVERED <b class="tup">0</b> assets this cycle</span>
+            <span class="tick">AUTONOMOUS SCHEDULER <b class="tup">▲ ACTIVE</b></span>
+            <span class="tick">CONTENT CALENDAR <b>armed</b></span>
+            <span class="tick">API <b class="tup">claude-sonnet-4-6</b></span>
+          </div>
+        </div>
+
+        <div class="section-hd">
+          <span class="bar"></span>
+          <h3>Agency Divisions</h3>
+          <span class="count" id="div-count">2 ONLINE · 4 PROVISIONING</span>
+        </div>
+
+        <div class="deck" id="deck"></div>
+      </div>
+
+      <!-- FRAMES -->
+      <div class="frame-loading" id="loading">
+        <div class="loader-ring"></div>
+        <div class="loader-txt" id="loader-txt">ESTABLISHING UPLINK...</div>
+      </div>
+      <iframe class="frame" id="frame-marketing" src=""></iframe>
+      <iframe class="frame" id="frame-dev" src=""></iframe>
+    </div>
+
+    <!-- FOOTER -->
+    <div class="footbar">
+      <div class="foot-item"><span class="dot live"></span> MKT :3101 <b id="fb-mkt">···</b></div>
+      <div class="foot-sep"></div>
+      <div class="foot-item"><span class="dot live"></span> DEV :3456 <b id="fb-dev">···</b></div>
+      <div class="foot-sep"></div>
+      <div class="foot-item">UPLINK <b class="sys-ok">SECURE</b></div>
+      <div class="foot-r">
+        <div class="foot-item">NEXUS v1.0</div>
+        <div class="foot-item sys-ok">● ALL SYSTEMS NOMINAL</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Agency registry ──
+  const AGENCIES = [
+    { key:'marketing', name:'Marketing Division', desc:'Content · Paid Media · Social · Growth', ico:'📡', url:'http://localhost:5175', api:'http://localhost:3101/api/state', cc:'#22d3ee', ccg:'rgba(34,211,238,0.1)', agents:16, depts:4, live:true },
+    { key:'dev', name:'Engineering Division', desc:'Frontend · Backend · QA · DevOps', ico:'⬡', url:'http://localhost:5174', api:'http://localhost:3456/api/agents', cc:'#8b5cf6', ccg:'rgba(139,92,246,0.1)', agents:6, depts:1, live:true },
+    { key:'legal', name:'Legal Division', desc:'Contracts · Compliance · IP · Research', ico:'⚖', cc:'#fbbf24', ccg:'rgba(251,191,36,0.08)', agents:12, depts:4, live:false },
+    { key:'finance', name:'Finance Division', desc:'FP&A · Bookkeeping · Tax · Reporting', ico:'◈', cc:'#34d399', ccg:'rgba(52,211,153,0.08)', agents:10, depts:3, live:false },
+    { key:'design', name:'Design Division', desc:'Brand · UI/UX · Creative · Motion', ico:'◐', cc:'#f43f5e', ccg:'rgba(244,63,94,0.08)', agents:8, depts:2, live:false },
+    { key:'sales', name:'Sales Division', desc:'Outbound · CRM · Proposals · Pipeline', ico:'⬢', cc:'#3b82f6', ccg:'rgba(59,130,246,0.08)', agents:14, depts:4, live:false },
+  ];
+
+  const liveStats = { marketing: { done:0, active:0 }, dev: { done:0, active:0 } };
+
+  // ── Render deck ──
+  function renderDeck() {
+    const deck = document.getElementById('deck');
+    deck.innerHTML = AGENCIES.map((a, i) => {
+      const st = liveStats[a.key];
+      const doneVal = a.live ? (st ? st.done : '—') : a.agents;
+      const activeVal = a.live ? (st ? st.active : '0') : a.depts;
+      const spark = Array.from({length:24}, (_,j) => {
+        const h = a.live ? (20 + Math.round(40 * Math.abs(Math.sin(i + j*0.6)))) : (10 + (j%4)*8);
+        return `<div class="sbar" style="height:${h}%"></div>`;
+      }).join('');
+      return `
+      <div class="card ${a.live?'live':'locked'}" style="--cc:${a.cc};--ccg:${a.ccg};animation-delay:${i*0.06}s"
+        ${a.live?`onclick="openAgency(document.getElementById('nav-${a.key}')||null,'${a.url}','${a.key}')"`:''}>
+        <div class="card-glow"></div>
+        <div class="card-sweep"></div>
+        <div class="card-inner">
+          <div class="card-hd">
+            <div class="card-ico">${a.ico}</div>
+            <div class="card-meta">
+              <div class="card-name">${a.name}</div>
+              <div class="card-desc">${a.desc}</div>
+            </div>
+            <div class="card-tag ${a.live?'live':'soon'}">
+              <span class="dot ${a.live?'live':'soon'}"></span>${a.live?'ONLINE':'PROVISIONING'}
+            </div>
+          </div>
+          <div class="card-readout">
+            <div class="ro"><div class="ro-v" style="color:${a.cc}">${a.agents}</div><div class="ro-l">Agents</div></div>
+            <div class="ro"><div class="ro-v" style="color:${a.cc}" id="ro-active-${a.key}">${activeVal}</div><div class="ro-l">${a.live?'Active Now':'Departments'}</div></div>
+            <div class="ro"><div class="ro-v" style="color:var(--green)" id="ro-done-${a.key}">${doneVal}</div><div class="ro-l">${a.live?'Delivered':'Divisions'}</div></div>
+          </div>
+          <div class="card-spark">${spark}</div>
+          <div class="card-cta">${a.live?`ENTER COMMAND CENTER →`:'AWAITING DEPLOYMENT'}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Navigation ──
+  let active = 'home';
+  function goHome(el) {
+    document.querySelectorAll('.node').forEach(n=>n.classList.remove('active'));
+    document.querySelectorAll('.frame').forEach(f=>f.classList.remove('active'));
+    document.getElementById('loading').classList.remove('show');
+    document.getElementById('home').style.display = 'block';
+    document.getElementById('tb-h1').innerHTML = '<span class="dot live"></span> MISSION CONTROL';
+    document.getElementById('tb-sub').textContent = 'ALL SYSTEMS NOMINAL · AUTONOMOUS MODE ENGAGED';
+    if (el) el.classList.add('active'); else document.querySelector('.node').classList.add('active');
+    active = 'home';
+  }
+
+  function openAgency(navEl, url, key) {
+    document.querySelectorAll('.node').forEach(n=>n.classList.remove('active'));
+    if (navEl) navEl.classList.add('active');
+    document.getElementById('home').style.display = 'none';
+    document.querySelectorAll('.frame').forEach(f=>f.classList.remove('active'));
+
+    const frame = document.getElementById('frame-'+key);
+    const loading = document.getElementById('loading');
+    const meta = { marketing:{n:'MARKETING DIVISION',s:'16 AGENTS · CONTENT · PAID · SOCIAL · GROWTH'}, dev:{n:'ENGINEERING DIVISION',s:'6 AGENTS · FRONTEND · BACKEND · QA · DEVOPS'} }[key];
+    document.getElementById('tb-h1').innerHTML = '<span class="dot live"></span> '+meta.n;
+    document.getElementById('tb-sub').textContent = meta.s;
+
+    if (!frame.src || frame.src==='about:blank') {
+      loading.classList.add('show');
+      document.getElementById('loader-txt').textContent = 'ESTABLISHING UPLINK · '+key.toUpperCase();
+      frame.onload = () => { loading.classList.remove('show'); frame.classList.add('active'); };
+      frame.src = url;
+    } else {
+      frame.classList.add('active');
+    }
+    active = key;
+  }
+
+  // ── Clock ──
+  function tick() {
+    const d = new Date();
+    document.getElementById('clock').textContent = d.toLocaleTimeString('en-US',{hour12:false});
+    document.getElementById('cdate').textContent = d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase();
+  }
+  tick(); setInterval(tick,1000);
+
+  // ── Live telemetry poll ──
+  async function poll() {
+    // Marketing
+    try {
+      const r = await fetch('http://localhost:3101/api/state');
+      const d = await r.json();
+      const done = d.tasks.filter(t=>t.column==='done').length;
+      const act = d.agents.filter(a=>a.status!=='idle').length;
+      liveStats.marketing = { done, active: act };
+      setTxt('ro-done-marketing', done); setTxt('ro-active-marketing', act);
+      setTxt('fb-mkt','ONLINE'); setTxt('tk-mkt','online'); setTxt('tk-done', done);
+    } catch { setTxt('fb-mkt','OFFLINE'); setTxt('tk-mkt','offline'); liveStats.marketing={done:0,active:0}; }
+
+    // Dev
+    try {
+      const r = await fetch('http://localhost:3456/api/agents');
+      const d = await r.json();
+      const act = d.filter(a=>a.status!=='idle').length;
+      liveStats.dev = { done: liveStats.dev.done, active: act };
+      setTxt('ro-active-dev', act); setTxt('fb-dev','ONLINE'); setTxt('tk-dev','online');
+    } catch { setTxt('fb-dev','OFFLINE'); setTxt('tk-dev','offline'); liveStats.dev={done:0,active:0}; }
+
+    // Aggregate telemetry
+    const totalActive = liveStats.marketing.active + liveStats.dev.active;
+    const totalDone = liveStats.marketing.done + liveStats.dev.done;
+    setTxt('t-active', totalActive); setTxt('t-done', totalDone);
+    const util = Math.min(100, Math.round((totalActive/22)*100));
+    setTxt('ring-pct', util+'%');
+    document.getElementById('ring-util').style.strokeDashoffset = 264 - (264*util/100);
+  }
+  function setTxt(id,v){ const e=document.getElementById(id); if(e) e.textContent=v; }
+
+  // ── Sidebar hover expands rail-cat labels ──
+  renderDeck();
+  poll();
+  setInterval(poll, 4000);
+  setInterval(renderDeck, 12000); // refresh sparklines/stats periodically
+</script>
+</body>
+</html>
